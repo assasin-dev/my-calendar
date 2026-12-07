@@ -1,6 +1,6 @@
 {
   "name": "my-calendar",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Offline calendar with alarm reminders",
   "main": "main.js",
   "private": true,

@@ -39,6 +39,12 @@
 :root[data-theme="rainbow"] :is(.cell:nth-child(7n+5),.wcol:nth-child(5),.dow div:nth-child(5)){--tint:#e8f6f5}
 :root[data-theme="rainbow"] :is(.cell:nth-child(7n+6),.wcol:nth-child(6),.dow div:nth-child(6)){--tint:#eaf1fc}
 :root[data-theme="rainbow"] :is(.cell:nth-child(7n),.wcol:nth-child(7),.dow div:nth-child(7)){--tint:#f3ecfa}
+#profileSel{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px 8px;max-width:220px}
+.pill{font-size:calc(var(--fs) - 3px);border:1px solid var(--line);border-radius:10px;padding:0 8px;white-space:nowrap;color:var(--muted)}
+.pill i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.prow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.prow input[type=color]{width:34px;height:34px;padding:0;border:0;background:transparent;flex:none;cursor:pointer}
+.prow small{color:var(--muted);white-space:nowrap}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:6px}
 .th{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;border-radius:8px;background:transparent;padding:6px 2px;font-size:calc(var(--fs) - 2px);color:var(--fg)}
 .th i{display:block;width:44px;height:30px;border-radius:6px;border:1px solid var(--line)}
@@ -197,6 +203,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   <button class="icon" id="next" title="Next">›</button>
   <h2 id="title"></h2>
   <div class="spacer"></div>
+  <select id="profileSel" title="Profile"></select>
   <button class="icon" id="settingsBtn" title="Settings">⚙</button>
   <div class="seg" id="views">
     <button data-v="month">Month</button><button data-v="week">Week</button><button data-v="day">Day</button>
@@ -215,6 +222,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <!-- task editor -->
 <dialog id="evDlg"><form class="dlg" id="evForm" method="dialog">
   <input type="text" class="title" id="fTitle" placeholder="Add task" required autocomplete="off">
+  <label>Profile</label><select id="fProfile"></select>
   <label>Checkpoints</label>
   <div id="itemList"></div>
   <button type="button" class="btn" id="addItem">+ Add checkpoint</button>
@@ -265,6 +273,31 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <dialog id="dayDlg"><div class="dlg">
   <div id="dayBody"></div>
   <div class="acts"><button class="btn primary" id="dayClose">Close</button></div>
+</div></dialog>
+
+<!-- profiles -->
+<dialog id="profDlg"><div class="dlg">
+  <h3>Manage profiles</h3>
+  <div id="profList"></div>
+  <label>New profile</label>
+  <form class="prow" id="profAdd">
+    <input type="color" id="pColor" value="#33b679" title="Color">
+    <input type="text" id="pName" placeholder="Name, e.g. Business" maxlength="30" autocomplete="off">
+    <button type="submit" class="btn">Add</button>
+  </form>
+  <div class="acts"><button class="btn primary" id="profClose">Done</button></div>
+</div></dialog>
+
+<!-- remove profile -->
+<dialog id="rmDlg"><div class="dlg">
+  <h3 id="rmTitle"></h3>
+  <p id="rmText"></p>
+  <label>Move the tasks to</label><select id="rmTarget"></select>
+  <div class="acts">
+    <button class="btn danger l" id="rmDelete">Delete the tasks</button>
+    <button class="btn" id="rmCancel">Cancel</button>
+    <button class="btn primary" id="rmMove">Move and remove</button>
+  </div>
 </div></dialog>
 
 <!-- settings -->
@@ -334,9 +367,22 @@ function applyTheme(id){
 applyTheme(theme);
 
 /* ---------- state ---------- */
+// Profiles keep different kinds of work apart. There is always at least one.
+const validProfiles = list => (Array.isArray(list)?list:[]).filter(p=>p&&p.id&&p.name)
+  .map(p=>({id:String(p.id), name:String(p.name), color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:COLORS[0]}));
+let profiles = validProfiles(load("cal.profiles", []));
+if (!profiles.length) profiles=[{id:"personal", name:"Personal", color:COLORS[0]}];
+const persistProfiles = () => save("cal.profiles", profiles);
+persistProfiles();
+const profileOf = id => profiles.find(p=>p.id===id);
+let active = load("cal.profile", "all"); if (active!=="all" && !profileOf(active)) active="all";
+let lastUsed = load("cal.lastProfile", profiles[0].id);
+const targetProfile = () => active!=="all" ? active : profileOf(lastUsed) ? lastUsed : profiles[0].id;
+const remember = id => { lastUsed=id; save("cal.lastProfile",id); };
+
 // Everything is a task now. Older "events" are converted: their time stays as an optional reminder time.
 function migrate(e){
-  return { id:e.id, title:e.title, date:e.date, repeat:e.repeat||"none", every:e.every||1, unit:e.unit||"day",
+  return { id:e.id, profileId:profileOf(e.profileId)?e.profileId:profiles[0].id, title:e.title, date:e.date, repeat:e.repeat||"none", every:e.every||1, unit:e.unit||"day",
     days:e.days||[], until:e.until||"", start:e.allDay?"":(e.start||""), remind:e.remind??-1, style:e.style||"alarm",
     notes:e.notes||"", color:e.color||COLORS[0], items:e.items||[], done:e.done||{} };
 }
@@ -348,7 +394,7 @@ let cur    = new Date(); cur.setHours(0,0,0,0);
 const persist = () => save("cal.events", events);
 persist();
 const find = id => events.find(x=>x.id===id);
-const newTask = o => ({ id:crypto.randomUUID(), title:"", date:ds(cur), repeat:"none", every:1, unit:"day", days:[], until:"",
+const newTask = o => ({ id:crypto.randomUUID(), profileId:targetProfile(), title:"", date:ds(cur), repeat:"none", every:1, unit:"day", days:[], until:"",
   start:"", remind:-1, style:"alarm", notes:"", color:COLORS[0], items:[], done:{}, ...o });
 
 /* ---------- done / undone ---------- */
@@ -402,7 +448,10 @@ function occursOn(ev, d){
     default:         return ds(d)===ev.date;
   }
 }
-const on = d => events.filter(e=>occursOn(e,d)).sort((a,b)=>(a.start||"").localeCompare(b.start||""));
+const onAll = d => events.filter(e=>occursOn(e,d)).sort((a,b)=>(a.start||"").localeCompare(b.start||""));   // reminders
+const on = d => onAll(d).filter(e=>active==="all" || e.profileId===active);                                   // what you see
+const showProfile = () => active==="all" && profiles.length>1;
+const pill = ev => { const p=profileOf(ev.profileId); return p ? `<span class="pill"><i style="background:${p.color}"></i>${esc(p.name)}</span>` : ""; };
 const startTs = (ev,d) => { const [h,m]=(ev.start||"09:00").split(":").map(Number); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m).getTime(); };
 const endTs = (ev,d) => addDays(d,1).getTime();        // a task stays "live" until the end of its day
 
@@ -416,7 +465,7 @@ function refresh(){ render(); if ($("#dayDlg").open) paintDay(); }
 
 function rowHTML(ev,dstr,showTime){
   const p=taskProgress(ev,dstr), done=p.done===p.total, multi=(ev.items||[]).length>0;
-  return `<div class="trow${done?" done":""}" title="${esc(ev.title)}${ev.start?" · "+fmtT(ev.start):""}"><span class="cb" data-tgl data-ev="${ev.id}" data-date="${dstr}" style="color:${ev.color}" title="${done?"Mark as not done":"Mark as done"}">${done?"☑":"☐"}</span>`
+  return `<div class="trow${done?" done":""}" title="${esc(ev.title)}${ev.start?" · "+fmtT(ev.start):""}${showProfile()?" · "+esc(profileOf(ev.profileId)?.name??""):""}"><span class="cb" data-tgl data-ev="${ev.id}" data-date="${dstr}" style="color:${ev.color}" title="${done?"Mark as not done":"Mark as done"}">${done?"☑":"☐"}</span>`
     + `<span class="t">${showTime&&ev.start?`<i>${fmtT(ev.start)}</i> `:""}${esc(ev.title)}</span>${multi?`<small class="pg">${p.done}/${p.total}</small>`:""}</div>`;
 }
 
@@ -456,7 +505,7 @@ function cardHTML(ev,dstr){
   const box=(id,text,cls)=>`<label class="tk ${cls||""}"><input type="checkbox" data-ev="${ev.id}" data-date="${dstr}" data-it="${esc(id)}"${s.has(id)?" checked":""}><span>${esc(text)}</span></label>`;
   return `<div class="card${done?" done":""}" style="border-left-color:${ev.color}">
     <div class="chead">${items.length?`<span class="ctitle">${esc(ev.title)}</span>`:box("_",ev.title,"main")}
-      <small class="meta">${meta}</small><button class="icon" data-edit="${ev.id}" title="Edit">✎</button></div>
+      ${showProfile()?pill(ev):""}<small class="meta">${meta}</small><button class="icon" data-edit="${ev.id}" title="Edit">✎</button></div>
     ${ev.notes?`<div class="cnotes">${esc(ev.notes)}</div>`:""}
     ${items.length?`<div class="subs">${items.map(i=>box(i.id,i.text)).join("")}</div><div class="bar"><i style="width:${p.done/p.total*100}%;background:${ev.color}"></i></div>`:""}
   </div>`;
@@ -502,7 +551,7 @@ function renderUpcoming(){
   }
   $("#upnext").innerHTML = `<h4>Still to do</h4>` + (out.length ? out.slice(0,8).map(({ev,d})=>
     `<div class="it" data-open="${ds(d)}"><span class="dot" style="background:${ev.color}"></span><div>${esc(ev.title)}
-     <small>${sameDay(d,today)?"Today":DAYS[d.getDay()]+", "+MONTHS[d.getMonth()].slice(0,3)+" "+d.getDate()}${ev.start?" · "+fmtT(ev.start):""}</small></div></div>`).join("")
+     <small>${sameDay(d,today)?"Today":DAYS[d.getDay()]+", "+MONTHS[d.getMonth()].slice(0,3)+" "+d.getDate()}${ev.start?" · "+fmtT(ev.start):""}${showProfile()?" · "+esc(profileOf(ev.profileId)?.name??""):""}</small></div></div>`).join("")
     : `<div class="note" style="margin-left:4px">All clear for the next 7 days. 🎉</div>`);
 }
 
@@ -577,6 +626,7 @@ $("#itemList").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDef
 function openEditor(ev, date, opts={}){
   editing = ev || null;
   $("#fTitle").value = ev?.title ?? opts.title ?? "";
+  $("#fProfile").innerHTML = profileOptions(profiles); $("#fProfile").value = ev?.profileId ?? targetProfile();
   $("#fDate").value  = ev?.date ?? date ?? ds(cur);
   $("#fStart").value = ev?.start ?? "";
   $("#fRepeat").value= ev?.repeat ?? "none";
@@ -602,7 +652,8 @@ $("#evForm").onsubmit=e=>{
   }
   const items=[...document.querySelectorAll("#itemList .itrow")]
     .map(r=>({id:r.dataset.id,text:r.querySelector("input").value.trim()})).filter(i=>i.text);
-  const data=newTask({ id:editing?.id ?? crypto.randomUUID(), title:$("#fTitle").value.trim(), date:$("#fDate").value, repeat:rep,
+  remember($("#fProfile").value);
+  const data=newTask({ profileId:$("#fProfile").value, id:editing?.id ?? crypto.randomUUID(), title:$("#fTitle").value.trim(), date:$("#fDate").value, repeat:rep,
     every:Math.max(1,Math.min(999,parseInt($("#fEvery").value)||1)), unit:$("#fUnit").value, days,
     until: rep==="none" ? "" : $("#fUntil").value, start:$("#fStart").value||"", remind:Number($("#fRemind").value),
     style:$("#fStyle").value, notes:$("#fNotes").value, color:pickedColor, items, done:editing?.done ?? {} });
@@ -620,6 +671,71 @@ $("#fDelete").onclick=()=>{
   if (!confirm(editing.repeat!=="none" ? "Delete this task and ALL its repeats?" : "Delete this task?")) return;
   events = events.filter(x=>x.id!==editing.id); persist(); $("#evDlg").close(); refresh();
 };
+
+/* ---------- profiles ---------- */
+const profileOptions = list => list.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+function renderProfileSel(){
+  $("#profileSel").innerHTML = `<option value="all">All profiles</option>${profileOptions(profiles)}<option value="__manage">Manage profiles…</option>`;
+  $("#profileSel").value = active;
+}
+function setActive(id){ active=id; save("cal.profile",id); if(id!=="all") remember(id); renderProfileSel(); refresh(); }
+$("#profileSel").onchange=e=>{
+  if (e.target.value==="__manage"){ e.target.value=active; paintProfiles(); $("#profDlg").showModal(); }
+  else setActive(e.target.value);
+};
+function paintProfiles(){
+  $("#profList").innerHTML = profiles.map(p=>{
+    const n=events.filter(e=>e.profileId===p.id).length;
+    return `<div class="prow" data-p="${esc(p.id)}"><input type="color" value="${p.color}" title="Color"><input type="text" value="${esc(p.name)}" maxlength="30">
+      <small>${n} task${n===1?"":"s"}</small><button type="button" class="btn danger" data-rmp${profiles.length<2?" disabled title=\"At least one profile is needed\"":""}>Remove</button></div>`;
+  }).join("");
+}
+// returns an error message, or "" when the name is fine
+function nameProblem(name, selfId){
+  if (!name) return "A profile needs a name.";
+  if (profiles.some(p=>p.id!==selfId && p.name.toLowerCase()===name.toLowerCase())) return "You already have a profile with that name.";
+  return "";
+}
+function addProfile(name, color){
+  name=name.trim(); const bad=nameProblem(name); if (bad){ toast(bad); return false; }
+  profiles.push({id:crypto.randomUUID(), name, color}); persistProfiles(); renderProfileSel(); paintProfiles(); refresh(); return true;
+}
+$("#profAdd").onsubmit=e=>{ e.preventDefault(); if (addProfile($("#pName").value, $("#pColor").value)) $("#pName").value=""; };
+$("#profList").addEventListener("change",e=>{
+  const row=e.target.closest(".prow"), p=row && profileOf(row.dataset.p); if(!p) return;
+  if (e.target.type==="color") p.color=e.target.value;
+  else {
+    const name=e.target.value.trim(), bad=nameProblem(name,p.id);
+    if (bad){ toast(bad); e.target.value=p.name; return; }
+    p.name=name;
+  }
+  persistProfiles(); renderProfileSel(); refresh();
+});
+let removing=null;
+function removeProfile(id, moveTo){            // moveTo = null deletes the profile's tasks
+  if (profiles.length<2 || !profileOf(id)) return;
+  if (moveTo) events.forEach(e=>{ if(e.profileId===id) e.profileId=moveTo; });
+  else {
+    events=events.filter(e=>e.profileId!==id);
+    alerts=alerts.filter(a=>a.ev.profileId!==id); showAlarm();
+  }
+  profiles=profiles.filter(p=>p.id!==id); persist(); persistProfiles();
+  paintProfiles(); setActive(active===id ? "all" : active);
+}
+$("#profList").addEventListener("click",e=>{
+  if (!e.target.closest("[data-rmp]")) return;
+  const id=e.target.closest(".prow").dataset.p, p=profileOf(id), n=events.filter(x=>x.profileId===id).length;
+  if (!n){ if (confirm(`Remove the profile "${p.name}"?`)) removeProfile(id,null); return; }
+  removing=id;
+  $("#rmTitle").textContent=`Remove "${p.name}"?`;
+  $("#rmText").textContent=`It has ${n} task${n===1?"":"s"}. Move them to another profile, or delete them for good.`;
+  $("#rmTarget").innerHTML=profileOptions(profiles.filter(x=>x.id!==id));
+  $("#rmDlg").showModal();
+});
+$("#rmMove").onclick=()=>{ removeProfile(removing,$("#rmTarget").value); $("#rmDlg").close(); };
+$("#rmDelete").onclick=()=>{ removeProfile(removing,null); $("#rmDlg").close(); };
+$("#rmCancel").onclick=()=>$("#rmDlg").close();
+$("#profClose").onclick=()=>$("#profDlg").close();
 
 /* ---------- audio alarm ---------- */
 let ac=null, alarmTimer=null;
@@ -652,7 +768,7 @@ function systemNotify(title, body, key){
 }
 function when(ev,d){
   const p=taskProgress(ev,ds(d));
-  return "Task"+(ev.start?` · ${fmtT(ev.start)}`:"")+((ev.items||[]).length?` · ${p.done}/${p.total} done`:"");
+  return (profiles.length>1 && profileOf(ev.profileId) ? profileOf(ev.profileId).name+" · " : "") + "Task"+(ev.start?` · ${fmtT(ev.start)}`:"")+((ev.items||[]).length?` · ${p.done}/${p.total} done`:"");
 }
 
 function fire(ev, d, key){
@@ -700,7 +816,7 @@ function tick(){
   const now=Date.now(), today=new Date(); today.setHours(0,0,0,0);
   for (let i=0;i<=2;i++){
     const d=addDays(today,i);
-    for (const ev of on(d)){
+    for (const ev of onAll(d)){
       if (ev.remind<0) continue;
       if (isDone(ev,ds(d))) continue;                      // finished tasks don't nag
       const key=`${ev.id}@${ds(d)}`, st=startTs(ev,d);
@@ -750,17 +866,20 @@ $("#testNotif").onclick=()=>{
 };
 $("#exportBtn").onclick=()=>{
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(events,null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({profiles,tasks:events},null,2)],{type:"application/json"}));
   a.download=`calendar-backup-${ds(new Date())}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
 $("#importBtn").onclick=()=>$("#importFile").click();
 $("#importFile").onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
   try{
-    const data=JSON.parse(await f.text());
+    const file=JSON.parse(await f.text());
+    const data=Array.isArray(file) ? file : file.tasks;            // older backups are a plain list
+    const incoming=validProfiles(file.profiles);
     if (!Array.isArray(data) || !data.every(x=>x.id&&x.title&&x.date)) throw 0;
     if (!confirm(`Import ${data.length} tasks? This replaces your current ${events.length} tasks.`)) return;
-    events=data.map(migrate); persist(); refresh(); $("#setDlg").close();
+    if (incoming.length){ profiles=incoming; persistProfiles(); }
+    events=data.map(migrate); persist(); $("#setDlg").close(); setActive("all");
   }catch{ alert("That doesn't look like a calendar backup file."); }
   e.target.value="";
 };
@@ -778,6 +897,7 @@ $("#fontSize").onchange=e=>{ applyFs(e.target.value); save("cal.fs", Number(e.ta
 
 /* ---------- boot ---------- */
 let lastDay=ds(new Date());
+renderProfileSel();
 render();
 tick();
 setInterval(tick, 10000);
