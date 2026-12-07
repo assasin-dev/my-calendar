@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "icon": "node tools/make-icon.js",
-    "build": "node tools/make-icon.js && electron-builder --win portable"
+    "build": "node tools/make-icon.js && electron-builder --win nsis"
   },
   "build": {
     "appId": "com.mycalendar.app",
@@ -22,16 +22,23 @@
       "output": "dist"
     },
     "win": {
-      "target": "portable",
+      "target": "nsis",
       "icon": "build/icon.ico"
     },
-    "portable": {
-      "artifactName": "MyCalendar.exe"
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "My Calendar",
+      "artifactName": "MyCalendar-Setup-${version}.exe"
     }
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
-  }
+  },
+  "author": "assasin-dev"
 }
