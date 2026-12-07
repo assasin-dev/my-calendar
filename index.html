@@ -11,11 +11,39 @@
   --shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);
   --font:"Cascadia Code","Cascadia Mono",Consolas,"Segoe UI",Roboto,Arial,sans-serif;
   --fs:14px;                       /* task text size; changeable in Settings */
+  --on-blue:#fff;                  /* text on blue buttons / today marker */
+  color-scheme:light;
 }
+/* Themes only change background-ish colors. No data-theme attribute = follow Windows (System). */
 @media (prefers-color-scheme:dark){
-  :root{--bg:#202124;--fg:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--hover:#303134;
-        --blue:#8ab4f8;--blue-bg:#394457;--surface:#2d2e31;--shadow:0 1px 3px rgba(0,0,0,.6),0 4px 8px 3px rgba(0,0,0,.4)}
+  :root:not([data-theme]){--bg:#202124;--fg:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--hover:#303134;
+        --blue:#8ab4f8;--blue-bg:#394457;--surface:#2d2e31;--shadow:0 1px 3px rgba(0,0,0,.6),0 4px 8px 3px rgba(0,0,0,.4);--on-blue:#202124;color-scheme:dark}
 }
+:root[data-theme="dark"]{--bg:#202124;--fg:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--hover:#303134;
+  --blue:#8ab4f8;--blue-bg:#394457;--surface:#2d2e31;--shadow:0 1px 3px rgba(0,0,0,.6),0 4px 8px 3px rgba(0,0,0,.4);--on-blue:#202124;color-scheme:dark}
+:root[data-theme="navy"]{--bg:#18223b;--fg:#e4e9f5;--muted:#94a3c4;--line:#31406a;--hover:#223056;
+  --blue:#8ab4f8;--blue-bg:#2c3f72;--surface:#1f2b4a;--shadow:0 1px 3px rgba(0,0,0,.6),0 4px 8px 3px rgba(0,0,0,.4);--on-blue:#14213d;color-scheme:dark}
+:root[data-theme="rose"]    {--bg:#fdf3f5;--surface:#fff9fa;--hover:#f8e4e8;--line:#ecd4da}
+:root[data-theme="peach"]   {--bg:#fff5ed;--surface:#fffaf6;--hover:#fbe8d8;--line:#efd9c8}
+:root[data-theme="sand"]    {--bg:#fbf8ec;--surface:#fffdf6;--hover:#f3edd6;--line:#e6e0c6}
+:root[data-theme="sage"]    {--bg:#f2f8ef;--surface:#f9fcf7;--hover:#e2eedc;--line:#d0e0c8}
+:root[data-theme="mint"]    {--bg:#eff9f7;--surface:#f7fdfc;--hover:#dcefeb;--line:#c6e1dc}
+:root[data-theme="sky"]     {--bg:#eff6fd;--surface:#f8fbfe;--hover:#dde9f7;--line:#c9daed}
+:root[data-theme="lavender"]{--bg:#f5f2fc;--surface:#fbf9fe;--hover:#e7e1f6;--line:#d7d0eb}
+/* Rainbow: a very soft, different tint for each weekday */
+.cell,.wcol,.month .dow div{background:var(--tint,transparent)}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+1),.wcol:nth-child(1),.dow div:nth-child(1)){--tint:#fdeeee}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+2),.wcol:nth-child(2),.dow div:nth-child(2)){--tint:#fff3e6}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+3),.wcol:nth-child(3),.dow div:nth-child(3)){--tint:#fffbe3}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+4),.wcol:nth-child(4),.dow div:nth-child(4)){--tint:#eef8e9}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+5),.wcol:nth-child(5),.dow div:nth-child(5)){--tint:#e8f6f5}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n+6),.wcol:nth-child(6),.dow div:nth-child(6)){--tint:#eaf1fc}
+:root[data-theme="rainbow"] :is(.cell:nth-child(7n),.wcol:nth-child(7),.dow div:nth-child(7)){--tint:#f3ecfa}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:6px}
+.th{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;border-radius:8px;background:transparent;padding:6px 2px;font-size:calc(var(--fs) - 2px);color:var(--fg)}
+.th i{display:block;width:44px;height:30px;border-radius:6px;border:1px solid var(--line)}
+.th:hover{background:var(--hover)}
+.th.on{border-color:var(--blue)}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 html,body{height:100%;margin:0}
@@ -24,7 +52,7 @@ button,input,select,textarea{font-family:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:transparent;border-radius:4px;padding:7px 14px;font-weight:500}
 .btn:hover{background:var(--hover)}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
 .btn.primary:hover{filter:brightness(1.1)}
 .btn.danger{color:var(--red)}
 .icon{border:0;background:transparent;width:36px;height:36px;border-radius:50%;font-size:18px;line-height:1;display:grid;place-items:center;flex:none}
@@ -52,10 +80,10 @@ aside .create span{font-size:26px;color:var(--blue);line-height:1}
 .mini td button{border:0;background:transparent;width:30px;height:30px;border-radius:50%;font-size:calc(var(--fs) - 2px);position:relative}
 .mini td button:hover{background:var(--hover)}
 .mini td.other button{color:var(--muted)}
-.mini td.today button{background:var(--blue);color:#fff}
+.mini td.today button{background:var(--blue);color:var(--on-blue)}
 .mini td.sel:not(.today) button{background:var(--blue-bg);color:var(--blue)}
 .mini td.has button::after{content:"";position:absolute;bottom:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--blue)}
-.mini td.today.has button::after{background:#fff}
+.mini td.today.has button::after{background:var(--on-blue)}
 .upnext{margin-top:22px}
 .upnext h4{margin:0 0 8px 4px;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .upnext .it{display:flex;gap:8px;padding:6px 4px;border-radius:6px;cursor:pointer;align-items:flex-start}
@@ -85,7 +113,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid
 .cell:hover{background:var(--hover)}
 .cell .num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;margin:2px 0 4px;font-size:calc(var(--fs) - 1px);font-weight:500;flex:none}
 .cell.other .num{color:var(--muted)}
-.cell.today .num{background:var(--blue);color:#fff}
+.cell.today .num{background:var(--blue);color:var(--on-blue)}
 
 /* week */
 .week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:0}
@@ -96,7 +124,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid
 .whead .dn{font-size:calc(var(--fs) - 2px);color:var(--muted);text-transform:uppercase;font-weight:500}
 .whead .dd{font-size:26px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:2px auto 0}
 .wcol.today .dn{color:var(--blue)}
-.wcol.today .dd{background:var(--blue);color:#fff}
+.wcol.today .dd{background:var(--blue);color:var(--on-blue)}
 .week .trow{padding:5px 4px;align-items:flex-start}
 .week .trow .t{white-space:normal}
 .addq{border:0;background:transparent;color:var(--muted);text-align:left;padding:8px 4px;flex:none;font-size:var(--fs)}
@@ -244,7 +272,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   <h3>Settings</h3>
   <p><b>Windows notifications:</b> <span id="permState"></span></p>
   <p><button class="btn" id="askPerm">Enable notifications</button> <button class="btn" id="testAlarm">Test alarm</button> <button class="btn" id="testNotif">Test notification</button></p>
-  <p><label style="display:flex;gap:10px;align-items:center;font-size:inherit;color:var(--fg);margin:0">Text size
+  <label style="display:block;margin-top:4px;font-size:12px;color:var(--muted)">Theme (background colors)</label>
+  <div class="themes" id="themeGrid"></div>
+  <p><label style="display:flex;gap:10px;align-items:center;font-size:inherit;color:var(--fg);margin:12px 0 0">Text size
     <select id="fontSize" style="width:auto"><option value="13">Small</option><option value="14">Medium</option><option value="16">Large</option><option value="18">Extra large</option></select></label></p>
   <p id="autoRow" hidden><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--fg);margin:0"><input type="checkbox" id="autoStart"> Start with Windows (hidden in the tray)</label></p>
   <p class="note">Closing the window keeps the calendar running in the system tray so reminders still fire — use the tray icon's Quit to stop it. Reminders missed while it wasn't running show up on next launch if the day isn't over.</p>
@@ -279,6 +309,29 @@ const FULLDAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Sat
 const COLORS=["#039be5","#7986cb","#33b679","#f6bf26","#f4511e","#e67c73","#8e24aa","#616161"];
 const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch{return f}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+/* ---------- theme (applied first so there's no flash) ---------- */
+const THEMES=[
+  {id:"system",   name:"System",   sw:"linear-gradient(135deg,#ffffff 50%,#202124 50%)"},
+  {id:"light",    name:"Light",    sw:"#ffffff"},
+  {id:"dark",     name:"Dark",     sw:"#202124"},
+  {id:"navy",     name:"Navy",     sw:"#18223b"},
+  {id:"rainbow",  name:"Rainbow",  sw:"linear-gradient(90deg,#fdeeee,#fff3e6,#fffbe3,#eef8e9,#e8f6f5,#eaf1fc,#f3ecfa)"},
+  {id:"rose",     name:"Rose",     sw:"#fdf3f5"},
+  {id:"peach",    name:"Peach",    sw:"#fff5ed"},
+  {id:"sand",     name:"Sand",     sw:"#fbf8ec"},
+  {id:"sage",     name:"Sage",     sw:"#f2f8ef"},
+  {id:"mint",     name:"Mint",     sw:"#eff9f7"},
+  {id:"sky",      name:"Sky",      sw:"#eff6fd"},
+  {id:"lavender", name:"Lavender", sw:"#f5f2fc"},
+];
+let theme = load("cal.theme","system"); if (!THEMES.some(t=>t.id===theme)) theme="system";
+function applyTheme(id){
+  theme=id; save("cal.theme",id);
+  if (id==="system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=id;
+  document.querySelectorAll(".th").forEach(b=>b.classList.toggle("on",b.dataset.th===id));
+}
+applyTheme(theme);
 
 /* ---------- state ---------- */
 // Everything is a task now. Older "events" are converted: their time stays as an optional reminder time.
@@ -711,6 +764,11 @@ $("#importFile").onchange=async e=>{
   }catch{ alert("That doesn't look like a calendar backup file."); }
   e.target.value="";
 };
+
+/* ---------- theme picker ---------- */
+$("#themeGrid").innerHTML = THEMES.map(t=>`<button type="button" class="th" data-th="${t.id}"><i style="background:${t.sw}"></i>${t.name}</button>`).join("");
+$("#themeGrid").onclick=e=>{ const b=e.target.closest(".th"); if(b) applyTheme(b.dataset.th); };
+applyTheme(theme);
 
 /* ---------- text size ---------- */
 function applyFs(n){ document.documentElement.style.setProperty("--fs", n+"px"); }
