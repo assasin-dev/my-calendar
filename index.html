@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Calendar</title>
+<style>
+:root{
+  --bg:#fff; --fg:#3c4043; --muted:#70757a; --line:#dadce0; --hover:#f1f3f4;
+  --blue:#1a73e8; --blue-bg:#e8f0fe; --red:#ea4335; --surface:#fff;
+  --shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#202124;--fg:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--hover:#303134;
+        --blue:#8ab4f8;--blue-bg:#394457;--surface:#2d2e31;--shadow:0 1px 3px rgba(0,0,0,.6),0 4px 8px 3px rgba(0,0,0,.4)}
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.4 "Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:transparent;border-radius:4px;padding:7px 14px;font-weight:500}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.danger{color:var(--red)}
+.icon{border:0;background:transparent;width:36px;height:36px;border-radius:50%;font-size:18px;line-height:1;display:grid;place-items:center;flex:none}
+.icon:hover{background:var(--hover)}
+
+header{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);flex:none}
+header .logo{font-size:22px;margin-right:12px;display:flex;align-items:center;gap:10px}
+header .logo b{font-weight:400}
+header h2{font-size:22px;font-weight:400;margin:0 0 0 12px;white-space:nowrap}
+.spacer{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:7px 14px;font-weight:500}
+.seg button.on{background:var(--blue-bg);color:var(--blue)}
+
+.layout{flex:1;display:flex;min-height:0}
+aside{width:256px;flex:none;padding:16px 12px;overflow:auto}
+aside .create{display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);border:0;background:var(--surface);border-radius:24px;padding:12px 22px 12px 16px;font-weight:500;margin:0 0 18px 4px}
+aside .create span{font-size:26px;color:var(--blue);line-height:1}
+.mini .hd{display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-weight:500}
+.mini .hd .icon{width:28px;height:28px;font-size:14px}
+.mini table{width:100%;border-collapse:collapse;text-align:center;margin-top:6px}
+.mini th{font-weight:400;font-size:11px;color:var(--muted);padding:4px 0}
+.mini td{padding:1px 0}
+.mini td button{border:0;background:transparent;width:28px;height:28px;border-radius:50%;font-size:12px;position:relative}
+.mini td button:hover{background:var(--hover)}
+.mini td.other button{color:var(--muted)}
+.mini td.today button{background:var(--blue);color:#fff}
+.mini td.sel:not(.today) button{background:var(--blue-bg);color:var(--blue)}
+.mini td.has button::after{content:"";position:absolute;bottom:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--blue)}
+.mini td.today.has button::after{background:#fff}
+.upnext{margin-top:22px}
+.upnext h4{margin:0 0 8px 4px;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.upnext .it{display:flex;gap:8px;padding:6px 4px;border-radius:6px;cursor:pointer;align-items:flex-start}
+.upnext .it:hover{background:var(--hover)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px}
+.upnext small{color:var(--muted);display:block}
+
+main{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+
+/* task rows (month / week) */
+.trow{display:flex;gap:4px;align-items:center;font-size:12px;padding:1px 2px;border-radius:4px;overflow:hidden}
+.trow:hover{background:var(--hover)}
+.trow .cb{font-size:15px;line-height:1;cursor:pointer;padding:0 2px;flex:none}
+.trow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .t i{font-style:normal;color:var(--muted)}
+.trow .pg{color:var(--muted);font-size:11px;padding-left:4px;flex:none}
+.trow.done .t{text-decoration:line-through;color:var(--muted)}
+.tl{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+
+/* month */
+.month{flex:1;display:flex;flex-direction:column;min-height:0}
+.month .dow{display:grid;grid-template-columns:repeat(7,1fr)}
+.month .dow div{text-align:center;font-size:11px;font-weight:500;color:var(--muted);padding:6px 0;text-transform:uppercase;letter-spacing:.5px}
+.month .grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.cell{border-top:1px solid var(--line);border-left:1px solid var(--line);padding:2px 4px;cursor:pointer;min-height:0;display:flex;flex-direction:column}
+.cell:nth-child(7n+1){border-left:0}
+.cell:hover{background:var(--hover)}
+.cell .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;margin:2px 0;font-size:12px;font-weight:500;flex:none}
+.cell.other .num{color:var(--muted)}
+.cell.today .num{background:var(--blue);color:#fff}
+
+/* week */
+.week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:0}
+.wcol{border-left:1px solid var(--line);display:flex;flex-direction:column;padding:6px;min-height:0;cursor:pointer}
+.wcol:first-child{border-left:0}
+.wcol:hover{background:var(--hover)}
+.whead{text-align:center;margin-bottom:6px}
+.whead .dn{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:500}
+.whead .dd{font-size:24px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:2px auto 0}
+.wcol.today .dn{color:var(--blue)}
+.wcol.today .dd{background:var(--blue);color:#fff}
+.week .trow{font-size:13px;padding:3px 2px;align-items:flex-start}
+.week .trow .t{white-space:normal}
+.addq{border:0;background:transparent;color:var(--muted);text-align:left;padding:6px 2px;flex:none}
+.addq:hover{color:var(--blue)}
+
+/* day panel (day view + popup) */
+.dayview{max-width:720px;margin:0 auto;width:100%;padding:16px;overflow:auto;flex:1}
+.dhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.dwk{font-size:12px;text-transform:uppercase;color:var(--blue);font-weight:500;letter-spacing:.5px}
+.dfull{font-size:26px;line-height:1.2}
+.dcount{color:var(--muted)}
+.qa{display:flex;gap:8px;margin:12px 0}
+.qa input{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
+.qa input:focus{outline:2px solid var(--blue);outline-offset:-1px}
+.card{border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;padding:6px 8px 6px 10px;margin-bottom:8px;background:var(--surface)}
+.chead{display:flex;align-items:center;gap:8px}
+.ctitle{flex:1;font-weight:500}
+.meta{color:var(--muted);white-space:nowrap}
+.cnotes{color:var(--muted);font-size:12px;margin:0 0 4px 28px}
+.subs{margin:2px 0 4px 4px}
+.card .bar{margin:4px 0 4px}
+.empty{color:var(--muted);text-align:center;padding:24px}
+#dayDlg{width:min(560px,94vw)}
+#dayBody{max-height:64vh;overflow:auto;padding-right:4px}
+
+/* dialogs */
+dialog{border:0;border-radius:8px;box-shadow:var(--shadow);background:var(--surface);color:var(--fg);padding:0;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg{padding:18px 22px 16px}
+.dlg h3{margin:0 0 12px;font-weight:500;font-size:18px}
+.dlg label{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
+.dlg input[type=text],.dlg input[type=date],.dlg input[type=time],.dlg input[type=number],.dlg select,.dlg textarea{
+  width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px}
+.dlg input[type=text].title{font-size:20px;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:6px 0;background:transparent}
+.dlg input:focus,.dlg select:focus,.dlg textarea:focus{outline:2px solid var(--blue);outline-offset:-1px}
+.dlg .r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.dlg .acts .l{margin-right:auto}
+.swatches{display:flex;gap:8px;margin-top:4px}
+.swatches button{width:22px;height:22px;border-radius:50%;border:2px solid transparent}
+.swatches button.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--bg) inset}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;transition:width .2s}
+.tk{display:flex;gap:10px;align-items:center;padding:4px 2px;font-size:15px;cursor:pointer;color:var(--fg);margin:0}
+.tk.main{flex:1}
+.tk input{width:18px;height:18px;flex:none}
+.tk input:checked + span{text-decoration:line-through;color:var(--muted)}
+.itrow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.itrow .icon{width:30px;height:30px;font-size:14px}
+
+/* alarm */
+#alarm{width:min(420px,94vw)}
+.alarmitem{border-left:6px solid var(--blue);background:var(--hover);border-radius:6px;padding:10px 12px;margin-bottom:10px}
+.alarmitem h4{margin:0;font-size:18px;font-weight:500}
+.alarmitem p{margin:2px 0 8px;color:var(--muted)}
+.bell{font-size:40px;text-align:center;animation:ring .5s infinite alternate}
+@keyframes ring{from{transform:rotate(-15deg)}to{transform:rotate(15deg)}}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:100}
+.toast{background:#323232;color:#fff;padding:10px 16px;border-radius:6px;box-shadow:var(--shadow);max-width:320px}
+
+@media (max-width:800px){aside{display:none}header h2{font-size:17px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">📅 <b>Calendar</b></div>
+  <button class="btn" id="today">Today</button>
+  <button class="icon" id="prev" title="Previous">‹</button>
+  <button class="icon" id="next" title="Next">›</button>
+  <h2 id="title"></h2>
+  <div class="spacer"></div>
+  <button class="icon" id="settingsBtn" title="Settings">⚙</button>
+  <div class="seg" id="views">
+    <button data-v="month">Month</button><button data-v="week">Week</button><button data-v="day">Day</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <button class="create" id="create"><span>+</span> Add task</button>
+    <div class="mini" id="mini"></div>
+    <div class="upnext" id="upnext"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<!-- task editor -->
+<dialog id="evDlg"><form class="dlg" id="evForm" method="dialog">
+  <input type="text" class="title" id="fTitle" placeholder="Add task" required autocomplete="off">
+  <label>Checkpoints</label>
+  <div id="itemList"></div>
+  <button type="button" class="btn" id="addItem">+ Add checkpoint</button>
+  <div class="r2">
+    <div><label>Date</label><input type="date" id="fDate" required></div>
+    <div><label>Time (optional)</label><input type="time" id="fStart"></div>
+  </div>
+  <label>Repeat</label>
+  <select id="fRepeat">
+    <option value="none">Does not repeat</option><option value="daily">Every day</option>
+    <option value="weekdays">Every weekday (Mon–Fri)</option><option value="weekly">Every week</option>
+    <option value="monthly">Every month</option><option value="yearly">Every year</option>
+    <option value="interval">Custom interval…</option><option value="monthdays">Specific days of month…</option>
+  </select>
+  <div id="repeatExtra" hidden>
+    <div id="rvInterval" class="r2" hidden>
+      <div><label>Repeat every</label><input type="number" id="fEvery" min="1" max="999" value="14"></div>
+      <div><label>&nbsp;</label><select id="fUnit"><option value="day">day(s)</option><option value="week">week(s)</option><option value="month">month(s)</option><option value="year">year(s)</option></select></div>
+    </div>
+    <div id="rvDays" hidden>
+      <label>Days of the month (comma-separated)</label><input type="text" id="fDays" placeholder="e.g. 15, 16">
+      <p class="note">Counts start from the date above. Day 31 falls on the last day in shorter months.</p>
+    </div>
+    <label>Repeat until (optional)</label><input type="date" id="fUntil">
+  </div>
+  <div class="r2">
+    <div><label>Remind me</label>
+      <select id="fRemind">
+        <option value="-1">Never</option><option value="0">At time of task</option>
+        <option value="5">5 minutes before</option><option value="10">10 minutes before</option>
+        <option value="15">15 minutes before</option><option value="30">30 minutes before</option>
+        <option value="60">1 hour before</option><option value="1440">1 day before</option>
+      </select></div>
+    <div><label>Reminder style</label>
+      <select id="fStyle"><option value="alarm">⏰ Alarm (sound + popup)</option><option value="notify">🔔 Windows notification</option></select></div>
+  </div>
+  <p class="note" id="timeNote">No time set — reminders go off at 9:00 AM.</p>
+  <label>Notes</label><textarea id="fNotes" rows="2"></textarea>
+  <label>Color</label><div class="swatches" id="fColors"></div>
+  <div class="acts">
+    <button type="button" class="btn danger l" id="fDelete">Delete</button>
+    <button type="button" class="btn" id="fCancel">Cancel</button>
+    <button type="submit" class="btn primary">Save</button>
+  </div>
+</form></dialog>
+
+<!-- day popup -->
+<dialog id="dayDlg"><div class="dlg">
+  <div id="dayBody"></div>
+  <div class="acts"><button class="btn primary" id="dayClose">Close</button></div>
+</div></dialog>
+
+<!-- settings -->
+<dialog id="setDlg"><div class="dlg">
+  <h3>Settings</h3>
+  <p><b>Windows notifications:</b> <span id="permState"></span></p>
+  <p><button class="btn" id="askPerm">Enable notifications</button> <button class="btn" id="testAlarm">Test alarm</button> <button class="btn" id="testNotif">Test notification</button></p>
+  <p id="autoRow" hidden><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--fg);margin:0"><input type="checkbox" id="autoStart"> Start with Windows (hidden in the tray)</label></p>
+  <p class="note">Closing the window keeps the calendar running in the system tray so reminders still fire — use the tray icon's Quit to stop it. Reminders missed while it wasn't running show up on next launch if the day isn't over.</p>
+  <label style="display:block;margin-top:12px;font-size:12px;color:var(--muted)">Backup</label>
+  <p><button class="btn" id="exportBtn">Export JSON</button> <button class="btn" id="importBtn">Import JSON</button>
+  <input type="file" id="importFile" accept="application/json" hidden></p>
+  <div class="acts"><button class="btn primary" id="setClose">Done</button></div>
+</div></dialog>
+
+<!-- alarm popup -->
+<dialog id="alarm"><div class="dlg">
+  <div class="bell">⏰</div>
+  <div id="alarmList"></div>
+  <div class="acts"><button class="btn" id="dismissAll">Dismiss all</button></div>
+</div></dialog>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,"0");
+const ds = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const sameDay = (a,b) => ds(a)===ds(b);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtT = t => { const [h,m]=t.split(":").map(Number); return `${(h%12)||12}${m?":"+pad(m):""} ${h<12?"AM":"PM"}`; };
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const FULLDAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const COLORS=["#039be5","#7986cb","#33b679","#f6bf26","#f4511e","#e67c73","#8e24aa","#616161"];
+const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch{return f}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+/* ---------- state ---------- */
+// Everything is a task now. Older "events" are converted: their time stays as an optional reminder time.
+function migrate(e){
+  return { id:e.id, title:e.title, date:e.date, repeat:e.repeat||"none", every:e.every||1, unit:e.unit||"day",
+    days:e.days||[], until:e.until||"", start:e.allDay?"":(e.start||""), remind:e.remind??-1, style:e.style||"alarm",
+    notes:e.notes||"", color:e.color||COLORS[0], items:e.items||[], done:e.done||{} };
+}
+let events = load("cal.events", []).map(migrate);
+let fired  = load("cal.fired", {});    // key -> timestamp
+let snooze = load("cal.snooze", {});   // key -> due timestamp
+let view   = load("cal.view", "month"); if (view!=="week" && view!=="day") view="month";
+let cur    = new Date(); cur.setHours(0,0,0,0);
+const persist = () => save("cal.events", events);
+persist();
+const find = id => events.find(x=>x.id===id);
+const newTask = o => ({ id:crypto.randomUUID(), title:"", date:ds(cur), repeat:"none", every:1, unit:"day", days:[], until:"",
+  start:"", remind:-1, style:"alarm", notes:"", color:COLORS[0], items:[], done:{}, ...o });
+
+/* ---------- done / undone ---------- */
+const doneSet = (ev,dstr) => new Set(ev.done?.[dstr] || []);
+function taskProgress(ev,dstr){
+  const s=doneSet(ev,dstr), items=ev.items||[];
+  return items.length ? {done:items.filter(i=>s.has(i.id)).length, total:items.length} : {done:s.has("_")?1:0, total:1};
+}
+const isDone = (ev,dstr) => { const p=taskProgress(ev,dstr); return p.done===p.total; };
+function toggleDone(ev,dstr,id){                       // one checkpoint (or "_" = the task itself)
+  ev.done = ev.done || {};
+  const s=doneSet(ev,dstr); s.has(id) ? s.delete(id) : s.add(id);
+  if (s.size) ev.done[dstr]=[...s]; else delete ev.done[dstr];
+  persist();
+}
+function toggleAll(ev,dstr){                           // the checkbox on a task row
+  const items=ev.items||[];
+  if (!items.length) { toggleDone(ev,dstr,"_"); return; }
+  ev.done = ev.done || {};
+  if (isDone(ev,dstr)) delete ev.done[dstr]; else ev.done[dstr]=items.map(i=>i.id);
+  persist();
+}
+function pendingHTML(ev,dstr){
+  const s=doneSet(ev,dstr), left=(ev.items||[]).filter(i=>!s.has(i.id));
+  return left.length ? `<ul style="margin:0 0 8px;padding-left:20px">${left.map(i=>`<li>${esc(i.text)}</li>`).join("")}</ul>` : "";
+}
+
+/* ---------- recurrence ---------- */
+function occursOn(ev, d){
+  const s = pd(ev.date); if (d < s) return false;
+  if (ev.until && ds(d) > ev.until) return false;
+  switch(ev.repeat){
+    case "interval": {
+      const n = Math.max(1, ev.every|0), u = ev.unit||"day";
+      const days = Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()) - Date.UTC(s.getFullYear(),s.getMonth(),s.getDate()))/864e5);
+      if (u==="day")  return days % n === 0;
+      if (u==="week") return days % (7*n) === 0;
+      const months = (d.getFullYear()-s.getFullYear())*12 + d.getMonth()-s.getMonth();
+      if (u==="month") return months % n === 0 && d.getDate()===s.getDate();
+      return months % (12*n) === 0 && d.getDate()===s.getDate();
+    }
+    case "monthdays": {
+      const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+      return (ev.days||[]).some(x => Math.min(x,last) === d.getDate());
+    }
+    case "daily":    return true;
+    case "weekdays": return d.getDay()%6 !== 0;
+    case "weekly":   return d.getDay()===s.getDay();
+    case "monthly":  return d.getDate()===s.getDate();
+    case "yearly":   return d.getDate()===s.getDate() && d.getMonth()===s.getMonth();
+    default:         return ds(d)===ev.date;
+  }
+}
+const on = d => events.filter(e=>occursOn(e,d)).sort((a,b)=>(a.start||"").localeCompare(b.start||""));
+const startTs = (ev,d) => { const [h,m]=(ev.start||"09:00").split(":").map(Number); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m).getTime(); };
+const endTs = (ev,d) => addDays(d,1).getTime();        // a task stays "live" until the end of its day
+
+/* ---------- rendering ---------- */
+function render(){
+  document.querySelectorAll("#views button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  if (view==="month") renderMonth(); else if (view==="week") renderWeek(); else renderDay();
+  renderMini(); renderUpcoming();
+}
+function refresh(){ render(); if ($("#dayDlg").open) paintDay(); }
+
+function rowHTML(ev,dstr){
+  const p=taskProgress(ev,dstr), done=p.done===p.total, multi=(ev.items||[]).length>0;
+  return `<div class="trow${done?" done":""}"><span class="cb" data-tgl data-ev="${ev.id}" data-date="${dstr}" style="color:${ev.color}" title="${done?"Mark as not done":"Mark as done"}">${done?"☑":"☐"}</span>`
+    + `<span class="t">${ev.start?`<i>${fmtT(ev.start)}</i> `:""}${esc(ev.title)}</span>${multi?`<small class="pg">${p.done}/${p.total}</small>`:""}</div>`;
+}
+
+function renderMonth(){
+  $("#title").textContent = `${MONTHS[cur.getMonth()]} ${cur.getFullYear()}`;
+  const first = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  const gridStart = addDays(first, -first.getDay());
+  const today = new Date(); today.setHours(0,0,0,0);
+  const keep = $(".month .grid") ? [...document.querySelectorAll(".cell .tl")].map(x=>x.scrollTop) : [];
+  let cells = "";
+  for (let i=0;i<42;i++){
+    const d = addDays(gridStart,i), k=ds(d);
+    cells += `<div class="cell${d.getMonth()!==cur.getMonth()?" other":""}${sameDay(d,today)?" today":""}" data-date="${k}">
+      <div class="num">${d.getDate()}</div><div class="tl">${on(d).map(e=>rowHTML(e,k)).join("")}</div></div>`;
+  }
+  $("#main").innerHTML = `<div class="month"><div class="dow">${FULLDAYS.map(d=>`<div>${d.slice(0,3)}</div>`).join("")}</div><div class="grid">${cells}</div></div>`;
+  document.querySelectorAll(".cell .tl").forEach((el,i)=>{ if(keep[i]) el.scrollTop=keep[i]; });
+}
+
+function renderWeek(){
+  const start = addDays(cur,-cur.getDay());
+  const days = Array.from({length:7},(_,i)=>addDays(start,i));
+  const today = new Date(); today.setHours(0,0,0,0);
+  $("#title").textContent = days[0].getMonth()===days[6].getMonth()
+    ? `${MONTHS[days[0].getMonth()]} ${days[0].getFullYear()}`
+    : `${MONTHS[days[0].getMonth()].slice(0,3)} – ${MONTHS[days[6].getMonth()].slice(0,3)} ${days[6].getFullYear()}`;
+  $("#main").innerHTML = `<div class="week">${days.map(d=>{ const k=ds(d); return `
+    <div class="wcol${sameDay(d,today)?" today":""}" data-date="${k}">
+      <div class="whead"><div class="dn">${DAYS[d.getDay()]}</div><div class="dd">${d.getDate()}</div></div>
+      <div class="tl">${on(d).map(e=>rowHTML(e,k)).join("")}</div>
+      <button class="addq" data-open="${k}">+ Add task</button></div>`; }).join("")}</div>`;
+}
+
+function cardHTML(ev,dstr){
+  const s=doneSet(ev,dstr), items=ev.items||[], p=taskProgress(ev,dstr), done=p.done===p.total;
+  const meta=[ev.start?fmtT(ev.start):"", ev.repeat!=="none"?"🔁":"", ev.remind>=0?"🔔":""].filter(Boolean).join(" ");
+  const box=(id,text,cls)=>`<label class="tk ${cls||""}"><input type="checkbox" data-ev="${ev.id}" data-date="${dstr}" data-it="${esc(id)}"${s.has(id)?" checked":""}><span>${esc(text)}</span></label>`;
+  return `<div class="card${done?" done":""}" style="border-left-color:${ev.color}">
+    <div class="chead">${items.length?`<span class="ctitle">${esc(ev.title)}</span>`:box("_",ev.title,"main")}
+      <small class="meta">${meta}</small><button class="icon" data-edit="${ev.id}" title="Edit">✎</button></div>
+    ${ev.notes?`<div class="cnotes">${esc(ev.notes)}</div>`:""}
+    ${items.length?`<div class="subs">${items.map(i=>box(i.id,i.text)).join("")}</div><div class="bar"><i style="width:${p.done/p.total*100}%;background:${ev.color}"></i></div>`:""}
+  </div>`;
+}
+function dayPanelInner(dstr){
+  const d=pd(dstr), list=on(d), n=list.filter(e=>isDone(e,dstr)).length;
+  return `<div class="dayp" data-date="${dstr}">
+    <div class="dhead"><div><div class="dwk">${FULLDAYS[d.getDay()]}</div><div class="dfull">${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}</div></div>
+      <div class="dcount">${list.length?`${n} of ${list.length} done`:""}</div></div>
+    <div class="qa"><input class="qa-in" type="text" placeholder="Add a task and press Enter" autocomplete="off"><button type="button" class="btn" data-qadd>Details…</button></div>
+    <div>${list.map(e=>cardHTML(e,dstr)).join("") || `<p class="empty">No tasks for this day.</p>`}</div></div>`;
+}
+function renderDay(){
+  $("#title").textContent = `${FULLDAYS[cur.getDay()]}, ${MONTHS[cur.getMonth()]} ${cur.getDate()}`;
+  const keep = $(".dayview")?.scrollTop || 0;
+  $("#main").innerHTML = `<div class="dayview">${dayPanelInner(ds(cur))}</div>`;
+  $(".dayview").scrollTop = keep;
+}
+
+function renderMini(){
+  const first = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  const gs = addDays(first,-first.getDay());
+  const today = new Date(); today.setHours(0,0,0,0);
+  let rows="";
+  for (let r=0;r<6;r++){
+    rows+="<tr>";
+    for (let c=0;c<7;c++){
+      const d=addDays(gs,r*7+c), k=ds(d), has=on(d).some(e=>!isDone(e,k));
+      rows+=`<td class="${d.getMonth()!==cur.getMonth()?"other ":""}${sameDay(d,today)?"today ":""}${has?"has ":""}${sameDay(d,cur)?"sel":""}"><button data-day="${k}">${d.getDate()}</button></td>`;
+    }
+    rows+="</tr>";
+  }
+  $("#mini").innerHTML = `<div class="hd"><span>${MONTHS[cur.getMonth()]} ${cur.getFullYear()}</span>
+    <span><button class="icon" data-mm="-1">‹</button><button class="icon" data-mm="1">›</button></span></div>
+    <table><tr>${["S","M","T","W","T","F","S"].map(d=>`<th>${d}</th>`).join("")}</tr>${rows}</table>`;
+}
+
+function renderUpcoming(){
+  const out=[], today=new Date(); today.setHours(0,0,0,0);
+  for (let i=0;i<7 && out.length<8;i++){
+    const d=addDays(today,i);
+    for (const ev of on(d)) if (!isDone(ev,ds(d))) out.push({ev,d});
+  }
+  $("#upnext").innerHTML = `<h4>Still to do</h4>` + (out.length ? out.slice(0,8).map(({ev,d})=>
+    `<div class="it" data-open="${ds(d)}"><span class="dot" style="background:${ev.color}"></span><div>${esc(ev.title)}
+     <small>${sameDay(d,today)?"Today":DAYS[d.getDay()]+", "+MONTHS[d.getMonth()].slice(0,3)+" "+d.getDate()}${ev.start?" · "+fmtT(ev.start):""}</small></div></div>`).join("")
+    : `<div class="note" style="margin-left:4px">All clear for the next 7 days. 🎉</div>`);
+}
+
+/* ---------- navigation ---------- */
+function shift(dir){
+  if (view==="month") cur = new Date(cur.getFullYear(), cur.getMonth()+dir, 1);
+  else cur = addDays(cur, dir*(view==="week"?7:1));
+  render();
+}
+$("#prev").onclick=()=>shift(-1);
+$("#next").onclick=()=>shift(1);
+$("#today").onclick=()=>{cur=new Date();cur.setHours(0,0,0,0);render();};
+$("#views").onclick=e=>{const v=e.target.dataset.v; if(v){view=v;save("cal.view",v);render();}};
+document.addEventListener("keydown",e=>{
+  if (e.target.closest("input,textarea,select,dialog")) return;
+  if (e.key==="ArrowLeft") shift(-1); else if (e.key==="ArrowRight") shift(1);
+  else if (e.key==="t") $("#today").click();
+  else if (e.key==="m") $('[data-v=month]').click(); else if (e.key==="w") $('[data-v=week]').click(); else if (e.key==="d") $('[data-v=day]').click();
+  else if (e.key==="c" || e.key==="a") openEditor(null, ds(cur));
+});
+
+document.addEventListener("click", e=>{
+  unlockAudio();
+  const t=e.target; let el;
+  if ((el=t.closest("[data-tgl]")))  { const ev=find(el.dataset.ev); if(ev){ toggleAll(ev,el.dataset.date); refresh(); } return; }
+  if ((el=t.closest("[data-edit]"))) { const ev=find(el.dataset.edit); if(ev) openEditor(ev); return; }
+  if ((el=t.closest("[data-qadd]"))) { const p=el.closest(".dayp"), inp=p.querySelector(".qa-in"), title=inp.value.trim(); inp.value=""; openEditor(null,p.dataset.date,{title}); return; }
+  if ((el=t.closest("[data-mm]")))   { cur=new Date(cur.getFullYear(),cur.getMonth()+Number(el.dataset.mm),1); render(); return; }
+  if ((el=t.closest("[data-day]")))  { cur=pd(el.dataset.day); render(); return; }
+  if ((el=t.closest("[data-open]"))) { openDay(el.dataset.open); return; }
+  if ((el=t.closest(".cell,.wcol"))) { openDay(el.dataset.date); }
+});
+document.addEventListener("change", e=>{                // tick / untick a task or checkpoint
+  const i=e.target.closest("input[data-it]"); if(!i) return;
+  const ev=find(i.dataset.ev); if(!ev) return;
+  toggleDone(ev,i.dataset.date,i.dataset.it); refresh();
+});
+document.addEventListener("keydown", e=>{               // quick add: type a title, press Enter
+  if (!e.target.classList?.contains("qa-in") || e.key!=="Enter") return;
+  e.preventDefault();
+  const title=e.target.value.trim(); if(!title) return;
+  events.push(newTask({title, date:e.target.closest(".dayp").dataset.date}));
+  persist(); refresh();
+  ($("#dayDlg").open ? $("#dayDlg") : $("#main")).querySelector(".qa-in")?.focus();
+});
+$("#create").onclick=()=>openEditor(null, ds(cur));
+
+/* ---------- day popup ---------- */
+let dayDate=null;
+function paintDay(){ const sc=$("#dayBody").scrollTop; $("#dayBody").innerHTML=dayPanelInner(dayDate); $("#dayBody").scrollTop=sc; }
+function openDay(dstr){ dayDate=dstr; paintDay(); if(!$("#dayDlg").open) $("#dayDlg").showModal(); $("#dayBody .qa-in").focus(); }
+$("#dayClose").onclick=()=>$("#dayDlg").close();
+
+/* ---------- task editor ---------- */
+let editing=null, pickedColor=COLORS[0];
+$("#fColors").innerHTML = COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}"></button>`).join("");
+$("#fColors").onclick=e=>{ const c=e.target.dataset.c; if(c){pickedColor=c; paintSwatches();} };
+const paintSwatches=()=>document.querySelectorAll("#fColors button").forEach(b=>b.classList.toggle("on",b.dataset.c===pickedColor));
+const syncRepeat=()=>{ const r=$("#fRepeat").value;
+  $("#repeatExtra").hidden = r==="none"; $("#rvInterval").hidden = r!=="interval"; $("#rvDays").hidden = r!=="monthdays"; };
+$("#fRepeat").onchange=syncRepeat;
+$("#fStart").oninput=()=>{ $("#timeNote").hidden=!!$("#fStart").value; };
+const itemRow = it => `<div class="itrow" data-id="${it.id}"><input type="text" value="${esc(it.text)}" placeholder="Checkpoint" autocomplete="off"><button type="button" class="icon" data-rm title="Remove">✕</button></div>`;
+function addItemRow(text="", focus=true){
+  $("#itemList").insertAdjacentHTML("beforeend", itemRow({id:crypto.randomUUID(), text}));
+  if (focus) $("#itemList").lastElementChild.querySelector("input").focus();
+}
+$("#addItem").onclick=()=>addItemRow();
+$("#itemList").onclick=e=>{ const r=e.target.closest("[data-rm]"); if(r) r.closest(".itrow").remove(); };
+$("#itemList").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addItemRow(); } });
+
+function openEditor(ev, date, opts={}){
+  editing = ev || null;
+  $("#fTitle").value = ev?.title ?? opts.title ?? "";
+  $("#fDate").value  = ev?.date ?? date ?? ds(cur);
+  $("#fStart").value = ev?.start ?? "";
+  $("#fRepeat").value= ev?.repeat ?? "none";
+  $("#fEvery").value = ev?.every ?? 14; $("#fUnit").value = ev?.unit ?? "day";
+  $("#fDays").value  = (ev?.days ?? []).join(", "); $("#fUntil").value = ev?.until ?? "";
+  $("#fRemind").value= String(ev?.remind ?? 0);
+  $("#fStyle").value = ev?.style ?? "alarm";
+  $("#fNotes").value = ev?.notes ?? "";
+  $("#itemList").innerHTML = ""; (ev?.items||[]).forEach(i=>$("#itemList").insertAdjacentHTML("beforeend",itemRow(i)));
+  if (!$("#itemList").children.length) addItemRow("", false);
+  pickedColor = ev?.color ?? COLORS[0]; paintSwatches(); syncRepeat(); $("#fStart").oninput();
+  $("#fDelete").style.display = ev ? "" : "none";
+  $("#evDlg").showModal();
+  $("#fTitle").focus();
+}
+$("#fCancel").onclick=()=>$("#evDlg").close();
+$("#evForm").onsubmit=e=>{
+  e.preventDefault();
+  const rep=$("#fRepeat").value; let days=[];
+  if (rep==="monthdays"){
+    days=[...new Set($("#fDays").value.split(/[,\s]+/).filter(Boolean).map(Number))].filter(n=>Number.isInteger(n)&&n>=1&&n<=31).sort((a,b)=>a-b);
+    if (!days.length){ alert("Enter at least one day of the month between 1 and 31, e.g. 15, 16"); return; }
+  }
+  const items=[...document.querySelectorAll("#itemList .itrow")]
+    .map(r=>({id:r.dataset.id,text:r.querySelector("input").value.trim()})).filter(i=>i.text);
+  const data=newTask({ id:editing?.id ?? crypto.randomUUID(), title:$("#fTitle").value.trim(), date:$("#fDate").value, repeat:rep,
+    every:Math.max(1,Math.min(999,parseInt($("#fEvery").value)||1)), unit:$("#fUnit").value, days,
+    until: rep==="none" ? "" : $("#fUntil").value, start:$("#fStart").value||"", remind:Number($("#fRemind").value),
+    style:$("#fStyle").value, notes:$("#fNotes").value, color:pickedColor, items, done:editing?.done ?? {} });
+  if (!data.title || !data.date) return;
+  if (editing) events = events.map(x=>x.id===data.id?data:x); else events.push(data);
+  // editing resets "already fired" state so a changed reminder can fire again
+  Object.keys(fired).filter(k=>k.startsWith(data.id+"@")).forEach(k=>delete fired[k]);
+  Object.keys(snooze).filter(k=>k.startsWith(data.id+"@")).forEach(k=>delete snooze[k]);
+  save("cal.fired",fired); save("cal.snooze",snooze);
+  persist(); $("#evDlg").close(); refresh(); tick();
+  if (data.remind>=0) ensurePermissionHint();
+};
+$("#fDelete").onclick=()=>{
+  if (!editing) return;
+  if (!confirm(editing.repeat!=="none" ? "Delete this task and ALL its repeats?" : "Delete this task?")) return;
+  events = events.filter(x=>x.id!==editing.id); persist(); $("#evDlg").close(); refresh();
+};
+
+/* ---------- audio alarm ---------- */
+let ac=null, alarmTimer=null;
+function unlockAudio(){
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); }catch{}
+}
+function beep(freq,t0,dur){
+  const o=ac.createOscillator(), g=ac.createGain();
+  o.type="square"; o.frequency.value=freq; o.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(.15,t0+.01); g.gain.setValueAtTime(.15,t0+dur-.02); g.gain.linearRampToValueAtTime(0,t0+dur);
+  o.start(t0); o.stop(t0+dur);
+}
+function ringOnce(){ if(!ac) return; const t=ac.currentTime+.02; [0,.25,.5].forEach(o=>{beep(988,t+o,.15);beep(1319,t+o+.12,.1);}); }
+function chime(){ if(!ac) return; const t=ac.currentTime+.02; beep(784,t,.15); beep(1047,t+.18,.25); }
+function startRinging(){ if(alarmTimer||!ac) return; ringOnce(); alarmTimer=setInterval(ringOnce,1800); }
+function stopRinging(){ clearInterval(alarmTimer); alarmTimer=null; }
+
+/* ---------- reminders ---------- */
+let alerts=[];   // active alarm popups: {key, ev, d}
+function toast(msg){
+  const el=document.createElement("div"); el.className="toast"; el.textContent=msg; $("#toasts").append(el); setTimeout(()=>el.remove(),8000);
+}
+function systemNotify(title, body, key){
+  if (!("Notification" in window) || Notification.permission!=="granted") return false;
+  try{
+    const n=new Notification(title,{body,tag:key,requireInteraction:true});
+    n.onclick=()=>{window.focus();n.close();};
+    return true;
+  }catch{ return false; }
+}
+function when(ev,d){
+  const p=taskProgress(ev,ds(d));
+  return "Task"+(ev.start?` · ${fmtT(ev.start)}`:"")+((ev.items||[]).length?` · ${p.done}/${p.total} done`:"");
+}
+
+function fire(ev, d, key){
+  const label = !ev.start ? "Due today" : ev.remind>0 ? `Starts in ${ev.remind>=1440?ev.remind/1440+" day":ev.remind>=60?ev.remind/60+" hr":ev.remind+" min"}` : "Due now";
+  const pending=(ev.items||[]).filter(i=>!doneSet(ev,ds(d)).has(i.id)).map(i=>"• "+i.text).join("\n");
+  systemNotify(`${ev.style==="alarm"?"⏰ ":"🔔 "}${ev.title}`, `${label} · ${when(ev,d)}${pending?"\n"+pending:""}`, key);
+  if (ev.style==="alarm"){
+    if (!alerts.some(a=>a.key===key)) alerts.push({key,ev,d});
+    showAlarm();
+  } else {
+    unlockAudio(); chime(); toast(`🔔 ${ev.title} — ${label}`);
+  }
+}
+function showAlarm(){
+  if (!alerts.length){ stopRinging(); if($("#alarm").open) $("#alarm").close(); return; }
+  $("#alarmList").innerHTML = alerts.map(a=>`<div class="alarmitem" style="border-color:${a.ev.color}">
+    <h4>${esc(a.ev.title)}</h4><p>${DAYS[a.d.getDay()]}, ${MONTHS[a.d.getMonth()]} ${a.d.getDate()} · ${when(a.ev,a.d)}</p>
+    ${pendingHTML(a.ev,ds(a.d))}
+    ${a.ev.notes?`<p>${esc(a.ev.notes)}</p>`:""}
+    ${find(a.ev.id)?`<button class="btn" data-md="${a.key}">✔ Mark done</button>`:""}
+    <button class="btn" data-snz="${a.key}" data-m="5">Snooze 5 min</button>
+    <button class="btn" data-snz="${a.key}" data-m="15">15 min</button>
+    <button class="btn primary" data-dis="${a.key}">Dismiss</button></div>`).join("");
+  if (!$("#alarm").open) $("#alarm").showModal();
+  unlockAudio(); startRinging();
+  window.focus(); window.desktop?.attention();
+  document.title = "⏰ " + alerts[0].ev.title;
+}
+$("#alarmList").onclick=e=>{
+  const s=e.target.dataset.snz, x=e.target.dataset.dis, md=e.target.dataset.md;
+  if (md){
+    const a=alerts.find(a=>a.key===md), ev=a && find(a.ev.id);
+    if (ev && !isDone(ev,ds(a.d))) toggleAll(ev,ds(a.d));
+    alerts=alerts.filter(a=>a.key!==md); refresh();
+  }
+  if (s){ snooze[s]=Date.now()+Number(e.target.dataset.m)*60000; save("cal.snooze",snooze); alerts=alerts.filter(a=>a.key!==s); }
+  if (x){ alerts=alerts.filter(a=>a.key!==x); }
+  if (!alerts.length) document.title="My Calendar";
+  showAlarm();
+};
+$("#dismissAll").onclick=()=>{ alerts=[]; document.title="My Calendar"; showAlarm(); };
+$("#alarm").addEventListener("cancel",e=>e.preventDefault());   // Esc doesn't silently kill the alarm
+
+function tick(){
+  const now=Date.now(), today=new Date(); today.setHours(0,0,0,0);
+  for (let i=0;i<=2;i++){
+    const d=addDays(today,i);
+    for (const ev of on(d)){
+      if (ev.remind<0) continue;
+      if (isDone(ev,ds(d))) continue;                      // finished tasks don't nag
+      const key=`${ev.id}@${ds(d)}`, st=startTs(ev,d);
+      if (snooze[key]){
+        if (now>=snooze[key]){ delete snooze[key]; save("cal.snooze",snooze); fire(ev,d,key); }
+        continue;
+      }
+      if (fired[key]) continue;
+      if (now>=st-ev.remind*60000 && now<endTs(ev,d)){
+        fired[key]=now; save("cal.fired",fired); fire(ev,d,key);
+      }
+    }
+  }
+}
+// forget old fired markers
+for (const k of Object.keys(fired)) if (Date.now()-fired[k]>30*864e5) delete fired[k];
+save("cal.fired",fired);
+
+/* ---------- notification permission ---------- */
+function permText(){
+  if (!("Notification" in window)) return "not supported in this browser";
+  return {granted:"✅ enabled",denied:"❌ blocked (allow it in the browser's site settings)",default:"not enabled yet"}[Notification.permission];
+}
+function ensurePermissionHint(){
+  if ("Notification" in window && Notification.permission==="default")
+    toast("Tip: open ⚙ Settings → Enable notifications to get Windows notifications.");
+}
+function askPerm(){ if("Notification" in window) Notification.requestPermission().then(()=>{$("#permState").textContent=permText();}); }
+
+/* ---------- settings / backup ---------- */
+$("#settingsBtn").onclick=async()=>{
+  $("#permState").textContent=permText();
+  if (window.desktop){ $("#autoRow").hidden=false; $("#autoStart").checked=await window.desktop.getAutostart(); }
+  $("#setDlg").showModal();
+};
+$("#autoStart").onchange=async e=>{ e.target.checked=await window.desktop.setAutostart(e.target.checked); };
+$("#setClose").onclick=()=>$("#setDlg").close();
+$("#askPerm").onclick=()=>{unlockAudio();askPerm();};
+$("#testAlarm").onclick=()=>{
+  const d=new Date(); const ev={title:"Test alarm",notes:"This is what your reminders will look like.",color:"#1a73e8",
+    start:`${pad(d.getHours())}:${pad(d.getMinutes())}`,remind:0,style:"alarm",items:[{id:"t1",text:"First checkpoint"},{id:"t2",text:"Second checkpoint"}],done:{}};
+  $("#setDlg").close(); unlockAudio(); alerts.push({key:"test@"+Date.now(),ev,d}); showAlarm();
+};
+$("#testNotif").onclick=()=>{
+  unlockAudio(); chime();
+  if (!systemNotify("🔔 Test notification","Windows notifications are working.","test")) toast("Notifications aren't enabled — click “Enable notifications” first.");
+};
+$("#exportBtn").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(events,null,2)],{type:"application/json"}));
+  a.download=`calendar-backup-${ds(new Date())}.json`; a.click(); URL.revokeObjectURL(a.href);
+};
+$("#importBtn").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const data=JSON.parse(await f.text());
+    if (!Array.isArray(data) || !data.every(x=>x.id&&x.title&&x.date)) throw 0;
+    if (!confirm(`Import ${data.length} tasks? This replaces your current ${events.length} tasks.`)) return;
+    events=data.map(migrate); persist(); refresh(); $("#setDlg").close();
+  }catch{ alert("That doesn't look like a calendar backup file."); }
+  e.target.value="";
+};
+
+/* ---------- boot ---------- */
+let lastDay=ds(new Date());
+render();
+tick();
+setInterval(tick, 10000);
+setInterval(()=>{ if (ds(new Date())!==lastDay){ lastDay=ds(new Date()); render(); } else renderUpcoming(); }, 60000);
+</script>
+</body>
+</html>

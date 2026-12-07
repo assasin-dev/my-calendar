@@ -1,0 +1,37 @@
+{
+  "name": "my-calendar",
+  "version": "1.0.0",
+  "description": "Offline calendar with alarm reminders",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node tools/make-icon.js",
+    "build": "node tools/make-icon.js && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.mycalendar.app",
+    "productName": "My Calendar",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "MyCalendar.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
